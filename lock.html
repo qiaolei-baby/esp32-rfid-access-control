@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>智能门禁远程开锁</title>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.3.0/dist/mqtt.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:system-ui}
+body{background:#1a2035;display:flex;justify-content:center;align-items:center;min-height:100vh}
+.lock-box{width:340px;background:#303854;border-radius:22px;padding:24px;color:#fff;box-shadow:0 0 35px #222942;}
+.top-tip{text-align:center;font-size:19px;margin-bottom:16px;color:#87ceff}
+.pwd-input{width:100%;height:46px;background:#fff;color:#111;font-size:22px;text-align:center;border-radius:8px;margin-bottom:22px;letter-spacing:6px;border:none;outline:none}
+.key-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:11px;}
+.key{height:52px;border-radius:9px;border:none;font-size:18px;font-weight:500;cursor:pointer;background:#e5edff;color:#192548;transition:0.15s}
+.key:active{background:#99b8ff}
+.key-ok{background:#3377ff;color:#fff}
+.key-del{background:#ffbb66;color:#222}
+.key-clr{background:#ff7755;color:#fff}
+.key-lock{background:#666;color:#fff}
+.status-text{margin-top:18px;text-align:center;font-size:15px;min-height:22px}
+.err-text{color:#ff5555}
+.ok-text{color:#55ff88}
+</style>
+</head>
+<body>
+<div class="lock-box">
+    <div class="top-tip">请输入6位密码：</div>
+    <input class="pwd-input" id="pwdShow" readonly value="">
+    <div class="key-grid">
+        <button class="key" onclick="inputNum('1')">1</button>
+        <button class="key" onclick="inputNum('2')">2</button>
+        <button class="key" onclick="inputNum('3')">3</button>
+        <button class="key key-lock" onclick="lockDoor()">Lock</button>
+
+        <button class="key" onclick="inputNum('4')">4</button>
+        <button class="key" onclick="inputNum('5')">5</button>
+        <button class="key" onclick="inputNum('6')">6</button>
+        <button class="key key-del" onclick="delNum()">Del</button>
+
+        <button class="key" onclick="inputNum('7')">7</button>
+        <button class="key" onclick="inputNum('8')">8</button>
+        <button class="key" onclick="inputNum('9')">9</button>
+        <button class="key key-clr" onclick="clearAll()">Clr</button>
+
+        <button class="key" onclick="inputNum('<')"><</button>
+        <button class="key" onclick="inputNum('0')">0</button>
+        <button class="key"></button>
+        <button class="key key-ok" onclick="checkPwd()">OK</button>
+    </div>
+    <div class="status-text" id="status">正在连接MQTT服务器...</div>
+</div>
+
+<script>
+const mqttWsUrl = "wss://rbf73a1b.ala.dedicated.aliyun.emqxcloud.cn:8084/mqtt";
+const mqttUser = "zhinengmenjin";
+const mqttPwd = "123456";
+const pubTopic = "menjin/cmd";
+const rightPwd = "123456";
+
+let client,pwdStr = "";
+const pwdDom = document.getElementById("pwdShow");
+const statusDom = document.getElementById("status");
+let isClick = false;
+
+function initMqtt(){
+    client = mqtt.connect(mqttWsUrl,{username:mqttUser,password:mqttPwd,clientId:"web_lock_"+Math.random().toString(32)})
+    client.on('connect',()=>{statusDom.innerText="✅ MQTT在线，可以远程开锁";statusDom.className="status-text ok-text";})
+}
+
+function inputNum(n){
+    if(isClick) return;
+    isClick = true;
+    setTimeout(()=>{isClick=false},120);
+    if(pwdStr.length>=6||n=='<')return;
+    pwdStr+=n;
+    pwdDom.value=pwdStr;
+    statusDom.innerText="";
+}
+function delNum(){pwdStr=pwdStr.slice(0,-1);pwdDom.value=pwdStr;statusDom.innerText="";}
+function clearAll(){pwdStr="";pwdDom.value="";statusDom.innerText="";}
+
+function checkPwd(){
+    if(pwdStr == rightPwd){
+        client.publish(pubTopic,"open");
+        statusDom.innerText="✅密码正确，下发开锁";
+        statusDom.className="ok-text";
+    }else{
+        client.publish(pubTopic,"error");
+        statusDom.innerText="❌密码错误";
+        statusDom.className="err-text";
+    }
+    setTimeout(()=>{clearAll();statusDom.innerText="✅ MQTT在线，可以远程开锁";statusDom.className="ok-text"},1800)
+}
+function lockDoor(){client.publish(pubTopic,"close");statusDom.innerText="已发送关锁指令";}
+initMqtt();
+</script>
+</html>
